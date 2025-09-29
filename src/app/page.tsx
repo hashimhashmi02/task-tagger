@@ -1,103 +1,51 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { Task, Filter } from "@/lib/types";
+import { uid } from "@/lib/id";
+import { loadTasks, saveTasks } from "@/lib/storage";
+import TaskForm from "@/components/ui/task-form";
+import TaskList from "@/components/ui/task-list";
+import Filters from "@/components/ui/filters";
+import { Separator } from "@/components/ui/separator";
 
-export default function Home() {
+export default function HomePage() {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [filter, setFilter] = useState<Filter>({ showDone: true });
+
+  useEffect(()=> setTasks(loadTasks()), []);
+  useEffect(()=> saveTasks(tasks), [tasks]);
+
+  const tags = useMemo(()=>Array.from(new Set(tasks.flatMap(t=>t.tags))).sort(), [tasks]);
+
+  const filtered = useMemo(()=>{
+    return tasks.filter(t=>{
+      if(!filter.showDone && t.done) return false;
+      if(filter.tag && !t.tags.includes(filter.tag)) return false;
+      if(filter.q && !`${t.title} ${t.tags.join(" ")}`.toLowerCase().includes(filter.q.toLowerCase())) return false;
+      return true;
+    }).sort((a,b)=> b.createdAt - a.createdAt);
+  }, [tasks, filter]);
+
+  function addTask(title:string, tags:string[]) {
+    setTasks(prev=> [{ id: uid(), title, tags, done:false, createdAt: Date.now() }, ...prev]);
+  }
+  function toggle(id:string){
+    setTasks(prev=> prev.map(t=> t.id===id ? {...t, done: !t.done} : t));
+  }
+  function del(id:string){
+    setTasks(prev=> prev.filter(t=> t.id!==id));
+  }
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <main className="mx-auto max-w-3xl px-4 py-8">
+      <h1 className="text-3xl font-bold mb-2">Task Tagger</h1>
+      <p className="text-muted-foreground mb-6">Add tasks, tag them, and filter fast. (Ctrl/Cmd+Enter to submit)</p>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+      <TaskForm onAdd={addTask} />
+      <Separator className="my-4" />
+      <Filters value={filter} onChange={setFilter} tags={tags} />
+      <div className="mt-4" />
+      <TaskList tasks={filtered} onToggle={toggle} onDelete={del} />
+    </main>
   );
 }
